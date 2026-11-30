@@ -1,6 +1,7 @@
 // Lists family members and adds new ones (POST /api/members).
 import { useState } from 'react'
 import { api } from '../lib/api.js'
+import { today } from '../lib/dates.js'
 
 export default function Members({ members, onChange }) {
   const [form, setForm] = useState({ name: '', relation: '', dob: '' })
@@ -59,7 +60,7 @@ export default function Members({ members, onChange }) {
         </label>
         <label className="space-y-1.5">
           <span className="label">Date of birth</span>
-          <input className="field" type="date" value={form.dob} onChange={set('dob')} />
+          <input className="field" type="date" max={today()} value={form.dob} onChange={set('dob')} />
         </label>
         <button disabled={busy} className="btn">
           {busy ? 'Adding…' : 'Add member'}
