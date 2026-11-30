@@ -48,3 +48,8 @@ test('an unauthenticated request is rejected before its body is parsed', async (
   const res = await fetch(base + '/api/members', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' });
   assert.equal(res.status, 401);
 });
+
+test('the server does not advertise Express', async () => {
+  const res = await fetch(base + '/api/members');
+  assert.equal(res.headers.get('x-powered-by'), null);
+});
