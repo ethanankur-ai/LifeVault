@@ -1,5 +1,6 @@
 // Logic for /api/documents. The file itself goes straight from the browser to Supabase Storage;
 // this API only saves and searches the metadata about it.
+import { badRequest, isDate, text } from '../validate.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // "YYYY-MM-DD" for today + n days (UTC), the format Postgres date columns compare against.
@@ -35,10 +36,25 @@ export async function listExpiring(req, res) {
 
 // POST /api/documents: call this after the client has uploaded the file to Storage.
 export async function createDocument(req, res) {
-  const { member_id, file_path, doc_type, doc_number, expiry_date, tags, extracted_json } = req.body ?? {};
-  if (!member_id || !file_path) {
-    return res.status(400).json({ error: 'member_id and file_path are required' });
+  const body = req.body ?? {};
+  const member_id = text(body.member_id, 40, 'member_id');
+  const file_path = text(body.file_path, 300, 'file_path');
+  if (!member_id || !file_path) throw badRequest('member_id and file_path are required');
+
+  // The file must sit in this family's own storage folder, as the upload form and README describe.
+  // (Storage's own policy already blocks reading other folders; this stops a bad path being saved at all.)
+  const { data: family, error: famErr } = await req.db.from('families').select('id').single();
+  if (famErr) throw famErr;
+  if (!file_path.startsWith(`${family.id}/`) || file_path.includes('..')) {
+    throw badRequest('file_path must be inside your own family folder');
   }
+
+  const expiry_date = body.expiry_date || null; // auto-fill may send "" when it couldn't read a date
+  if (expiry_date && !isDate(expiry_date)) throw badRequest('expiry_date must be YYYY-MM-DD');
+  if (body.tags != null && !Array.isArray(body.tags)) throw badRequest('tags must be a list');
+  const tags = (body.tags ?? []).map((t) => text(t, 40, 'tag')).filter(Boolean);
+  if (tags.length > 20) throw badRequest('At most 20 tags');
+  if (body.extracted_json != null && JSON.stringify(body.extracted_json).length > 10_000) throw badRequest('extracted_json is too large');
 
   // Fields are picked one by one so a client can't set id or family_id itself.
   const { data, error } = await req.db
@@ -46,11 +62,11 @@ export async function createDocument(req, res) {
     .insert({
       member_id,
       file_path,
-      doc_type,
-      doc_number,
-      expiry_date: expiry_date || null, // auto-fill may send "" when it couldn't read a date
-      tags: tags ?? [],
-      extracted_json,
+      doc_type: text(body.doc_type, 60, 'doc_type') || null,
+      doc_number: text(body.doc_number, 60, 'doc_number') || null,
+      expiry_date,
+      tags,
+      extracted_json: body.extracted_json ?? null,
     })
     .select()
     .single();
