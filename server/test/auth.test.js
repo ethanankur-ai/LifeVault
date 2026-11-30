@@ -32,3 +32,8 @@ for (const [method, path] of [
     assert.equal(res.status, 401);
   });
 }
+
+test('the server does not advertise Express', async () => {
+  const res = await fetch(base + '/api/members');
+  assert.equal(res.headers.get('x-powered-by'), null);
+});
