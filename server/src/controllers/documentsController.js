@@ -3,8 +3,8 @@
 import { badRequest, isDate, text } from '../validate.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-// "YYYY-MM-DD" for today + n days (UTC), the format Postgres date columns compare against.
-const dateInDays = (n) => new Date(Date.now() + n * MS_PER_DAY).toISOString().slice(0, 10);
+// "YYYY-MM-DD" for a date + n days, the format Postgres date columns compare against.
+const addDays = (date, n) => new Date(Date.parse(date) + n * MS_PER_DAY).toISOString().slice(0, 10);
 
 // GET /api/documents?q=&member=&type=
 export async function listDocuments(req, res) {
@@ -22,13 +22,16 @@ export async function listDocuments(req, res) {
   res.json(data);
 }
 
-// GET /api/documents/expiring: documents expiring between today and 60 days from now.
+// GET /api/documents/expiring[?today=YYYY-MM-DD]: documents expiring between today and 60 days from now.
+// The browser sends its own calendar day as `today`, because for a user in India the server's (UTC) day is
+// still "yesterday" until 05:30 local time. Without it the server's UTC day is used.
 export async function listExpiring(req, res) {
+  const today = isDate(req.query.today) ? req.query.today : new Date().toISOString().slice(0, 10);
   const { data, error } = await req.db
     .from('documents')
     .select('*')
-    .gte('expiry_date', dateInDays(0))
-    .lte('expiry_date', dateInDays(60))
+    .gte('expiry_date', today)
+    .lte('expiry_date', addDays(today, 60))
     .order('expiry_date');
   if (error) throw error;
   res.json(data);
