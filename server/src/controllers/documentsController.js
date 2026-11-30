@@ -12,9 +12,10 @@ export async function listDocuments(req, res) {
   // documents_search is a database view: documents + one search_text column built from
   // doc_type, doc_number and tags, so a single ILIKE covers all three.
   let query = req.db.from('documents_search').select('*').order('created_at', { ascending: false });
-  if (q) query = query.ilike('search_text', `%${q}%`);
-  if (member) query = query.eq('member_id', member);
-  if (type) query = query.eq('doc_type', type);
+  // Backslash-escape % and _ so a search for "50%" is literal text, not a wildcard that matches everything.
+  if (q) query = query.ilike('search_text', `%${String(q).replace(/[\\%_]/g, '\\$&')}%`);
+  if (member) query = query.eq('member_id', String(member));
+  if (type) query = query.eq('doc_type', String(type));
 
   const { data, error } = await query;
   if (error) throw error;
