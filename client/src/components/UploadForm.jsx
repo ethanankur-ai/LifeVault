@@ -55,6 +55,8 @@ export default function UploadForm({ members, types, prefill, onSaved }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    const docType = form.doc_type.trim() // "required" alone accepts a type of only spaces
+    if (!docType) return setError('Choose or type a document type.')
     setBusy(true)
     setError('')
     try {
@@ -74,7 +76,7 @@ export default function UploadForm({ members, types, prefill, onSaved }) {
           body: {
             ...form,
             // Reuse the existing spelling ("passport" → "Passport"); anything else becomes a new category.
-            doc_type: types.find((t) => t.toLowerCase() === form.doc_type.trim().toLowerCase()) ?? form.doc_type.trim(),
+            doc_type: types.find((t) => t.toLowerCase() === docType.toLowerCase()) ?? docType,
             file_path: path,
             tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
           },
@@ -127,14 +129,14 @@ export default function UploadForm({ members, types, prefill, onSaved }) {
       <label className="space-y-1.5">
         <span className="label">Document type</span>
         {/* A text box with suggestions: pick a category or type a new one. */}
-        <input className="field" required list="doc-type-options" placeholder="Pick or type a new category" value={form.doc_type} onChange={set('doc_type')} />
+        <input className="field" required maxLength={60} list="doc-type-options" placeholder="Pick or type a new category" value={form.doc_type} onChange={set('doc_type')} />
         <datalist id="doc-type-options">
           {types.map((t) => <option key={t} value={t} />)}
         </datalist>
       </label>
       <label className="space-y-1.5">
         <span className="label">Document number</span>
-        <input className="field font-mono" value={form.doc_number} onChange={set('doc_number')} />
+        <input className="field font-mono" maxLength={60} value={form.doc_number} onChange={set('doc_number')} />
       </label>
       <div className="space-y-1.5">
         <label htmlFor="expiry_date" className="label">Expiry date</label>
